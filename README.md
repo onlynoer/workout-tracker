@@ -6,15 +6,21 @@ exercise database (872 English exercises, 16 muscles, 12 equipment types, 8 cate
 
 ```
 docker-compose.yml        Postgres 16 container (db: fitness_tracker, user/pass: fitness/fitness)
+
 requirements.txt          Python dependency (psycopg 3)
-data/wger/                snapshot of wger's exercise data (official fixtures from
-                          github.com/wger-project/wger; commit in SNAPSHOT_COMMIT.txt)
+
+data/wger/                snapshot of wger's exercise data (official fixtures from github.com/wger-project/wger; commit in SNAPSHOT_COMMIT.txt)
+
 db/schema.sql             hand-written DDL (tables, keys, constraints)
+
 db/queries.sql            the app's queries: reads, progress reports, and inserts
+
 db/dumps/                 pg_dump output for submission (schema-only + data-only)
-etl/load_exercises.py     loads wger -> data_sources, muscle_groups, muscles, equipment,
-                          exercises, exercise_muscles, exercise_equipment
+
+etl/load_exercises.py     loads wger -> data_sources, muscle_groups, muscles, equipment, exercises, exercise_muscles, exercise_equipment
+
 etl/seed_app_data.py      generates users, plans, sessions and sets (the app's own data)
+
 OVERVIEW.md               one-page overview for the assignment
 ```
 
@@ -66,28 +72,33 @@ Open `db/queries.sql`. Put the cursor in a query and run **Run on active connect
 (Ctrl+E Ctrl+E), or select a block and run the selection.
 Part D runs inside `BEGIN ... ROLLBACK`, so run that whole block at once. It won't change your data.
 
-## 4. Export the dumps for submission
+## 4. Export the dumps
 
 Run pg_dump inside the container, then copy the files out. This works the same on
-Windows, macOS and Linux. Redirecting with `>` in PowerShell writes UTF-16, which
-breaks the files.
+Windows, macOS and Linux. Redirecting with `>` in PowerShell writes UTF-16, which breaks the files.
 
 ```bash
 docker exec fitness-db pg_dump -U fitness -d fitness_tracker --schema-only --no-owner --no-privileges -f /tmp/fitness_tracker_schema.sql
+
 docker exec fitness-db pg_dump -U fitness -d fitness_tracker --data-only --inserts --no-owner --no-privileges -f /tmp/fitness_tracker_data.sql
+
 docker cp fitness-db:/tmp/fitness_tracker_schema.sql db/dumps/
+
 docker cp fitness-db:/tmp/fitness_tracker_data.sql db/dumps/
 ```
 
-`--inserts` writes plain `INSERT` statements instead of `COPY ... FROM stdin`. That makes the
-data file readable, and it can run in SQLTools as well as in psql.
+`--inserts` writes plain `INSERT` statements instead of `COPY ... FROM stdin`. That makes the data file readable, and it can run in SQLTools as well as in psql.
 
-**Restore into an empty database:**
+**Restore the dumps into an empty database:**
 ```bash
 docker exec fitness-db createdb -U fitness fitness_restore
+
 docker cp db/dumps/fitness_tracker_schema.sql fitness-db:/tmp/
+
 docker cp db/dumps/fitness_tracker_data.sql fitness-db:/tmp/
+
 docker exec fitness-db psql -U fitness -d fitness_restore -f /tmp/fitness_tracker_schema.sql
+
 docker exec fitness-db psql -U fitness -d fitness_restore -f /tmp/fitness_tracker_data.sql
 ```
 
