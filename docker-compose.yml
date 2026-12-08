@@ -2,6 +2,8 @@ services:
   db:
     image: postgres:16
     container_name: fitness-db
+    # Log every SQL statement so `docker logs -f fitness-db` shows what the app runs (for the demo)
+    command: ["postgres", "-c", "log_statement=all"]
     environment:
       POSTGRES_USER: fitness
       POSTGRES_PASSWORD: fitness
@@ -14,6 +16,17 @@ services:
       test: ["CMD-SHELL", "pg_isready -U fitness -d fitness_tracker"]
       interval: 5s
       retries: 10
-
+  website:
+    container_name: website
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql://fitness:fitness@db:5432/fitness_tracker
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
 volumes:
   pgdata:

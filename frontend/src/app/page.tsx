@@ -1,69 +1,68 @@
-import Image from "next/image";
+import { connection } from "next/server";
+import { Page, QueryCard } from "@/components/ui";
+import { query } from "@/lib/db";
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <Page
+      title="Dashboard"
+      subtitle="Every panel below is a live query against the PostgreSQL database. Click “Show SQL” to see it."
+    >
+      <Dashboard />
+    </Page>
+  );
+}
+
+async function Dashboard() {
+  await connection(); // render at request time, never at build time
+
+  const counts = await query(
+    "Rows per table",
+    `
+    SELECT 'users' AS table_name, count(*) AS row_count FROM users
+    UNION ALL SELECT 'data_sources',       count(*) FROM data_sources
+    UNION ALL SELECT 'muscle_groups',      count(*) FROM muscle_groups
+    UNION ALL SELECT 'muscles',            count(*) FROM muscles
+    UNION ALL SELECT 'equipment',          count(*) FROM equipment
+    UNION ALL SELECT 'exercises',          count(*) FROM exercises
+    UNION ALL SELECT 'exercise_muscles',   count(*) FROM exercise_muscles
+    UNION ALL SELECT 'exercise_equipment', count(*) FROM exercise_equipment
+    UNION ALL SELECT 'workout_plans',      count(*) FROM workout_plans
+    UNION ALL SELECT 'plan_workouts',      count(*) FROM plan_workouts
+    UNION ALL SELECT 'plan_exercises',     count(*) FROM plan_exercises
+    UNION ALL SELECT 'workout_sessions',   count(*) FROM workout_sessions
+    UNION ALL SELECT 'session_exercises',  count(*) FROM session_exercises
+    UNION ALL SELECT 'exercise_sets',      count(*) FROM exercise_sets
+    ORDER BY row_count DESC
+    `,
+  );
+
+  const users = await query(
+    "Users and how consistently they train",
+    `
+    SELECT u.username, u.email, u.created_at::date AS joined,
+           count(ws.session_id)                                   AS total_sessions,
+           round(count(ws.session_id)
+                 / greatest(1, (max(ws.session_date)::date - min(ws.session_date)::date) / 7.0), 1)
+                                                                  AS sessions_per_week,
+           max(ws.session_date)::date                             AS last_workout
+    FROM users u
+    LEFT JOIN workout_plans wp    ON wp.user_id = u.user_id
+    LEFT JOIN plan_workouts pw    ON pw.plan_id = wp.plan_id
+    LEFT JOIN workout_sessions ws ON ws.plan_workout_id = pw.plan_workout_id
+    GROUP BY u.user_id
+    ORDER BY u.created_at DESC
+    `,
+  );
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_2fr]">
+      <QueryCard result={counts} description="How much data is in each table." />
+      <QueryCard
+        result={users}
+        description="LEFT JOINs so users with no workouts still appear. Click a username to open their page."
+        links={[{ column: "username", href: (r) => `/users/${encodeURIComponent(String(r.username))}` }]}
+      />
     </div>
   );
 }

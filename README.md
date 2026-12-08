@@ -102,6 +102,32 @@ docker exec fitness-db psql -U fitness -d fitness_restore -f /tmp/fitness_tracke
 docker exec fitness-db psql -U fitness -d fitness_restore -f /tmp/fitness_tracker_data.sql
 ```
 
+## 5. Run the web UI (Next.js + Tailwind)
+
+Needs Node.js 20+ and the database from steps 1–2.
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:3000
+```
+
+It connects to `postgresql://fitness:fitness@localhost:5432/fitness_tracker` (override with `DATABASE_URL`).
+
+| Page | What it does |
+|------|--------------|
+| Dashboard | Rows per table, and every user with session stats |
+| Exercises | Search the wger library; detail page shows muscles, equipment, who uses it |
+| User page | Plans, active plan layout, recent workouts, personal records, **create a plan** |
+| Sign up | **INSERT** into `users` (PBKDF2 password hash) |
+| Log workout | **INSERT** into `workout_sessions`, `session_exercises`, `exercise_sets` in one transaction |
+| Session page | The sets just logged; **DELETE** the session (cascades) |
+| SQL console | Run your own read-only query to check what changed |
+| Query log | Every statement the app sent, with parameters, row counts and timing |
+
+Every result panel has a **Show SQL** toggle. Postgres also logs every statement
+(`log_statement=all` in docker-compose.yml): `docker logs -f fitness-db`.
+
 ## Changes from the original UML
 
 | UML | Database | Why |
